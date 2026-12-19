@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: silver
+    description: Validated campaign data produced by notebooks/02_silver (DQX checks passed).
+    database: workspace
+    schema: silver
+    tables:
+      - name: campaign_performance
+        description: One row per platform, campaign and day. Rows with DQX errors are excluded.
+      - name: campaign_performance_quarantine
+        description: Rows that failed at least one DQX error rule, with the reasons in _errors.
