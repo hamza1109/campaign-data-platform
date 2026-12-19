@@ -1,0 +1,83 @@
+"""Run the Databricks notebooks from Dagster.
+
+The notebooks live in the Databricks Git folder `campaign-data-platform` in the
+user's home folder. Before running, the Git folder is switched to `main` and
+pulled, so Databricks always runs the latest merged code.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import timedelta
+
+import dagster as dg
+from databricks.sdk import WorkspaceClient
+from databricks.sdk.service import jobs
+
+REPO_FOLDER_NAME = "campaign-data-platform"
+
+
+class DatabricksResource(dg.ConfigurableResource):
+    """Connection to the Databricks workspace (OAuth login in the browser)."""
+
+    host: str = dg.EnvVar("DATABRICKS_HOST")
+    branch: str = "main"
+
+    def client(self) -> WorkspaceClient:
+        return WorkspaceClient(host=f"https://{self.host}", auth_type="external-browser")
+
+    def repo_path(self, client: WorkspaceClient) -> str:
+        user = client.current_user.me().user_name
+        return f"/Users/{user}/{REPO_FOLDER_NAME}"
+
+    def sync_repo(self, context: dg.AssetExecutionContext, client: WorkspaceClient) -> str:
+        """Switch the Git folder to the configured branch and pull the latest commit."""
+        path = self.repo_path(client)
+        repos = [r for r in client.repos.list(path_prefix=path) if r.path == path]
+        if not repos or repos[0].id is None:
+            raise dg.Failure(f"Git folder not found in Databricks: {path}")
+        repo = client.repos.update(repos[0].id, branch=self.branch)
+        context.log.info(f"Git folder {path} on {self.branch} @ {repo.head_commit_id}")
+        return path
+
+    def run_notebook(self, context: dg.AssetExecutionContext, relative_path: str) -> None:
+        """Run one notebook as a one-time Databricks job on serverless compute."""
+        client = self.client()
+        repo = self.sync_repo(context, client)
+        notebook = f"{repo}/{relative_path}"
+        context.log.info(f"Starting Databricks run for {notebook}")
+
+        waiter = client.jobs.submit(
+            run_name=f"dagster: {relative_path}",
+            tasks=[
+                jobs.SubmitTask(
+                    task_key="notebook",
+                    notebook_task=jobs.NotebookTask(
+                        notebook_path=notebook, source=jobs.Source.WORKSPACE
+                    ),
+                )
+            ],
+        )
+        run = client.jobs.get_run(waiter.run_id)
+        context.log.info(f"Follow the run in Databricks: {run.run_page_url}")
+
+        try:
+            finished = waiter.result(timeout=timedelta(minutes=30))
+        except Exception as error:  # the SDK raises when the run fails
+            raise dg.Failure(
+                description=f"Databricks run failed: {error}",
+                metadata={"run_url": dg.MetadataValue.url(run.run_page_url or "")},
+            ) from error
+
+        state = finished.state.result_state if finished.state else None
+        context.add_output_metadata(
+            {
+                "run_url": dg.MetadataValue.url(run.run_page_url or ""),
+                "result": str(state.value if state else "unknown"),
+            }
+        )
+
+
+def databricks_resource() -> DatabricksResource:
+    # Branch can be overridden for testing a feature branch: PIPELINE_BRANCH=stage-x
+    return DatabricksResource(branch=os.getenv("PIPELINE_BRANCH", "main"))

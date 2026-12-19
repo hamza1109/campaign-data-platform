@@ -5,6 +5,10 @@ description = "End-to-end marketing campaign data pipeline on Databricks (synthe
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "dagster>=1.13.35",
+    "dagster-dbt>=0.29.35",
+    "dagster-webserver>=1.13.35",
+    "databricks-sdk>=0.157.0",
     "dbt-core>=1.12.8",
     "dbt-databricks>=1.13.2",
 ]
