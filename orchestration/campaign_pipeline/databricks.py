@@ -1,7 +1,7 @@
 """Run the Databricks notebooks from Dagster.
 
-The notebooks live in the Databricks Git folder `campaign-data-platform` in the
-user's home folder. Before running, the Git folder is switched to `main` and
+Automated runs use a dedicated Databricks Git folder, `pipeline/campaign-data-platform`
+in the user's home folder (created on first run). Before each run it is switched to `main` and
 pulled, so Databricks always runs the latest merged code.
 """
 
@@ -12,6 +12,7 @@ from datetime import timedelta
 
 import dagster as dg
 from databricks.sdk import WorkspaceClient
+from databricks.sdk.errors import NotFound
 from databricks.sdk.service import jobs
 
 REPO_FOLDER_NAME = "campaign-data-platform"
@@ -21,23 +22,28 @@ class DatabricksResource(dg.ConfigurableResource):
     """Connection to the Databricks workspace (OAuth login in the browser)."""
 
     host: str = dg.EnvVar("DATABRICKS_HOST")
+    repo_url: str = "https://github.com/hamza1109/campaign-data-platform"
     branch: str = "main"
 
     def client(self) -> WorkspaceClient:
         return WorkspaceClient(host=f"https://{self.host}", auth_type="external-browser")
 
     def repo_path(self, client: WorkspaceClient) -> str:
+        # A dedicated copy for automated runs, separate from the folder people edit,
+        # so manual changes can never block or alter a scheduled run.
         user = client.current_user.me().user_name
-        return f"/Users/{user}/{REPO_FOLDER_NAME}"
+        return f"/Users/{user}/pipeline/{REPO_FOLDER_NAME}"
 
     def sync_repo(self, context: dg.AssetExecutionContext, client: WorkspaceClient) -> str:
-        """Switch the Git folder to the configured branch and pull the latest commit."""
+        """Create the pipeline Git folder if needed, then check out the branch and pull."""
         path = self.repo_path(client)
         # Look the Git folder up by path (repos.list doesn't return folders under /Users).
         try:
             repo_id = client.workspace.get_status(path).object_id
-        except Exception as error:
-            raise dg.Failure(f"Git folder not found in Databricks: {path}") from error
+        except NotFound:
+            context.log.info(f"Creating pipeline Git folder {path} from {self.repo_url}")
+            client.workspace.mkdirs(path.rsplit("/", 1)[0])
+            repo_id = client.repos.create(url=self.repo_url, provider="gitHub", path=path).id
         if repo_id is None:
             raise dg.Failure(f"Git folder has no ID: {path}")
         client.repos.update(repo_id, branch=self.branch)  # switch branch + pull
