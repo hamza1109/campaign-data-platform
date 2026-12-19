@@ -1,0 +1,91 @@
+# Data quality rules for silver.campaign_performance (Databricks DQX).
+#
+# criticality: error -> the row is broken and goes to the quarantine table
+# criticality: warn  -> the row is kept, but flagged in the _warnings column
+
+# --- Identity: every row must say what it is ------------------------------
+- name: campaign_id_missing
+  criticality: error
+  check:
+    function: is_not_null_and_not_empty
+    arguments:
+      column: campaign_id
+
+- name: report_date_missing
+  criticality: error
+  check:
+    function: is_not_null
+    arguments:
+      column: report_date
+
+# --- Landing page URL and UTM tracking ------------------------------------
+- name: landing_url_missing
+  criticality: error
+  check:
+    function: is_not_null_and_not_empty
+    arguments:
+      column: landing_url
+
+- name: landing_url_not_https
+  criticality: error
+  check:
+    function: sql_expression
+    arguments:
+      expression: "landing_url IS NULL OR landing_url = '' OR landing_url LIKE 'https://%'"
+      msg: "landing_url must start with https://"
+
+- name: utm_source_missing
+  criticality: error
+  check:
+    function: is_not_null_and_not_empty
+    arguments:
+      column: utm_source
+
+- name: utm_source_unknown
+  criticality: error
+  check:
+    function: is_in_list
+    arguments:
+      column: utm_source
+      allowed: [google, facebook, linkedin, marketo]
+
+- name: utm_campaign_invalid
+  criticality: error
+  check:
+    function: sql_expression
+    arguments:
+      expression: "utm_campaign IS NULL OR lower(utm_campaign) <> 'invalid'"
+      msg: "utm_campaign is the placeholder value 'Invalid'"
+
+# --- Metrics: numbers must be possible ------------------------------------
+- name: clicks_missing
+  criticality: error
+  check:
+    function: is_not_null
+    arguments:
+      column: clicks
+
+- name: clicks_greater_than_impressions
+  criticality: error
+  check:
+    function: sql_expression
+    arguments:
+      expression: "clicks IS NULL OR clicks <= impressions"
+      msg: "clicks cannot be higher than impressions"
+
+- name: cost_negative
+  criticality: error
+  check:
+    function: is_not_less_than
+    arguments:
+      column: cost_eur
+      limit: 0
+
+# --- Naming convention: keep the row, but flag it -------------------------
+- name: campaign_name_off_convention
+  criticality: warn
+  check:
+    function: regex_match
+    arguments:
+      column: campaign_name
+      regex: "^[A-Z]{2}_[A-Za-z]+_[A-Za-z]+_[A-Za-z]+_[0-9]{6}$"
