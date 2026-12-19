@@ -11,6 +11,8 @@ dependencies = [
     "databricks-sdk>=0.157.0",
     "dbt-core>=1.12.8",
     "dbt-databricks>=1.13.2",
+    "httpx>=0.29.0",
+    "openai>=3.74.1",
 ]
 
 [tool.uv]

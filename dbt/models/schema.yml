@@ -54,3 +54,18 @@ models:
 
   - name: dq_daily_summary
     description: Number of quarantined rows per platform, day and DQX rule.
+
+  - name: campaign_llm_labels
+    description: LLM-extracted country, product, channel and objective for campaign names that break the naming convention.
+    columns:
+      - name: country
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [DE, FR, ES, IT, PL, NL]
+
+  - name: anomaly_campaign_daily
+    description: Each campaign-day compared with its rolling 14-day median; is_anomaly flags spend spikes and traffic drops.
+
+  - name: anomaly_evaluation
+    description: Precision and recall of the anomaly detection against the generator's ground truth.

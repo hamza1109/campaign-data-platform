@@ -10,3 +10,11 @@ sources:
         description: One row per platform, campaign and day. Rows with DQX errors are excluded.
       - name: campaign_performance_quarantine
         description: Rows that failed at least one DQX error rule, with the reasons in _errors.
+
+  - name: bronze
+    description: Raw layer. Only the anomaly ground truth is used by dbt.
+    database: workspace
+    schema: bronze
+    tables:
+      - name: anomaly_ground_truth
+        description: Rows the data generator made anomalous on purpose (for evaluating detection).

@@ -1,0 +1,53 @@
+# Evaluation set for the text-to-SQL assistant.
+# Each question has a reference query written by hand. The assistant passes a
+# question if its result contains the same values (numbers within 1%).
+
+- question: Which platform had the highest total cost in November 2026?
+  reference_sql: |
+    select platform from workspace.gold.fct_campaign_daily
+    where date_day between '2026-11-01' and '2026-11-30'
+    group by platform order by sum(cost_eur) desc limit 1
+
+- question: What was the overall click-through rate (clicks divided by impressions) for LinkedIn, as a ratio between 0 and 1?
+  reference_sql: |
+    select sum(clicks) / sum(impressions) from workspace.gold.fct_campaign_daily
+    where platform = 'linkedin'
+
+- question: How many campaigns does each platform have?
+  reference_sql: |
+    select platform, count(*) from workspace.gold.dim_campaign group by platform
+
+- question: How many anomalies were detected in December 2026?
+  reference_sql: |
+    select count(*) from workspace.gold.anomaly_campaign_daily
+    where is_anomaly and date_day between '2026-12-01' and '2026-12-31'
+
+- question: Which data quality rule failed most often in total?
+  reference_sql: |
+    select rule_name from workspace.gold.dq_daily_summary
+    group by rule_name order by sum(failed_rows) desc limit 1
+
+- question: What was the cost per click in EUR for Google Ads in November 2026?
+  reference_sql: |
+    select sum(cost_eur) / sum(clicks) from workspace.gold.fct_campaign_daily
+    where platform = 'google_ads' and date_day between '2026-11-01' and '2026-11-30'
+
+- question: Which country had the most clicks overall?
+  reference_sql: |
+    select c.country from workspace.gold.fct_campaign_daily f
+    join workspace.gold.dim_campaign c on f.campaign_key = c.campaign_key
+    group by c.country order by sum(f.clicks) desc limit 1
+
+- question: What was the total cost in EUR on weekends versus weekdays?
+  reference_sql: |
+    select d.is_weekend, sum(f.cost_eur) from workspace.gold.fct_campaign_daily f
+    join workspace.gold.dim_date d on f.date_day = d.date_day
+    group by d.is_weekend
+
+# Regression test: the assistant once answered this with min(cpc_eur) of a single
+# campaign instead of the platform's real CPC (sum of cost / sum of clicks).
+- question: Which platform had the cheapest cost per click in November 2026, and how much was it?
+  reference_sql: |
+    select platform, sum(cost_eur) / sum(clicks) as cpc from workspace.gold.fct_campaign_daily
+    where date_day between '2026-11-01' and '2026-11-30'
+    group by platform order by cpc asc limit 1

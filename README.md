@@ -12,7 +12,7 @@ An end-to-end data pipeline for marketing campaign data (Google Ads, Meta, Linke
 | 2 | Data quality | Silver | PySpark, Databricks DQX | Done |
 | 3 | Modeling | Gold | dbt, Databricks SQL | Done |
 | 4 | Orchestration | — | Dagster | Done |
-| 5 | AI layer | — | LLM text-to-SQL, classification, anomaly detection | Planned |
+| 5 | AI layer | Gold | Databricks LLMs (ai_query), anomaly detection, text-to-SQL | Done |
 
 ## Pipeline
 
@@ -37,8 +37,25 @@ cp .env.example .env   # fill in your Databricks host and SQL warehouse HTTP pat
 # Dagster UI (asset graph, runs, schedule): http://localhost:3000
 uv run dagster dev -m campaign_pipeline.definitions -d orchestration
 
+# Ask the data a question in plain English (text-to-SQL)
+uv run --env-file .env python -m ai_assistant.ask "Which platform had the highest CTR in November?"
+
+# Measure the assistant's accuracy on the evaluation set
+uv run --env-file .env python -m ai_assistant.evaluate
+
 # Or only the dbt part
 cd dbt && uv run --env-file ../.env dbt build
 ```
 
 Login to Databricks uses OAuth in the browser; no tokens are stored in the repo.
+
+## AI layer (stage 5)
+
+| Part | How | Result |
+|---|---|---|
+| Campaign labelling | dbt model calls an LLM (`ai_query`, Llama 3.3 70B) for names that break the naming convention | 6/6 names labelled correctly, all 32 campaigns have a country |
+| Anomaly detection | Window functions: each day vs. the campaign's rolling 14-day **median** (spend spike > 3x, traffic drop < 0.3x) | Precision 1.0, recall 1.0 on 20 injected anomalies. A z-score baseline only reached precision 0.12 |
+| Text-to-SQL assistant | LLM writes SQL from the gold schema + business rules, guardrails (read-only, gold only, row limit), one self-correction retry | 8/9 on the evaluation set |
+
+Lesson from the evaluation: the assistant once answered "cheapest CPC per platform" with the cheapest single *campaign*,
+a confident wrong answer. Clear definitions in the data model and prompt fixed it, and the question is now a regression test.

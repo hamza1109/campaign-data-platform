@@ -68,7 +68,7 @@ if repo_root not in sys.path:
 from data_generator.generate import generate
 
 START_DATE = date(2026, 11, 1)
-DAYS = 30
+DAYS = 44  # Nov 1 - Dec 14. Already loaded files are skipped by Auto Loader.
 
 counts = generate(start=START_DATE, days=DAYS, output_dir=Path(LANDING), seed=42, error_rate=0.08)
 print(counts)
@@ -139,3 +139,23 @@ for platform in PLATFORMS:
 # COMMAND ----------
 
 display(spark.table(f"{CATALOG}.{BRONZE_SCHEMA}.google_ads_raw").limit(5))
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## 6. Anomaly ground truth
+# MAGIC
+# MAGIC The generator records which rows it made anomalous (from December on).
+# MAGIC In real life you wouldn't have this; here it lets us **measure** how well the
+# MAGIC anomaly detection in dbt works (precision and recall).
+
+# COMMAND ----------
+
+(
+    spark.read.json(f"{LANDING}/_ground_truth/anomalies.jsonl")
+    .withColumn("report_date", F.to_date("report_date"))
+    .write.mode("overwrite")
+    .option("overwriteSchema", "true")
+    .saveAsTable(f"{CATALOG}.{BRONZE_SCHEMA}.anomaly_ground_truth")
+)
+print(spark.table(f"{CATALOG}.{BRONZE_SCHEMA}.anomaly_ground_truth").count(), "known anomalies")
