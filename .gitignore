@@ -18,3 +18,7 @@ dbt/logs/
 dbt/dbt_packages/
 logs/
 dbt/.user.yml
+
+# Dagster local state
+.tmp_dagster_home_*/
+.dagster_home/
