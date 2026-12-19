@@ -188,9 +188,14 @@ if status.has_errors:
 print(f"Loaded {len(checks)} checks")
 
 dq_engine = DQEngine(WorkspaceClient())
-# Returns (valid, quarantine), plus a metrics object if an observer is configured.
-result = dq_engine.apply_checks_by_metadata_and_split(deduped, checks)
-valid_df, quarantine_df = result[0], result[1]
+
+# DQX marks every row: _errors and _warnings list the rules it broke (NULL = none).
+# We split ourselves so that warning-only rows stay in silver *with* their _warnings.
+result = dq_engine.apply_checks_by_metadata(deduped, checks)
+checked = result[0] if isinstance(result, tuple) else result  # tuple if an observer is configured
+
+valid_df = checked.where(F.col("_errors").isNull())
+quarantine_df = checked.where(F.col("_errors").isNotNull())
 
 # COMMAND ----------
 
