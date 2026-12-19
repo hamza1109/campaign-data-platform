@@ -24,12 +24,13 @@ with daily as (
 
 ),
 
-baseline as (
+history as (
 
+    -- The previous 14 values, sorted, so the middle one is the median.
     select
         *,
-        median(cost_eur) over last_14_days as cost_median_14d,
-        median(clicks) over last_14_days as clicks_median_14d,
+        array_sort(collect_list(cost_eur) over last_14_days) as cost_history,
+        array_sort(collect_list(clicks) over last_14_days) as clicks_history,
         count(*) over last_14_days as history_days
     from daily
     window last_14_days as (
@@ -37,6 +38,16 @@ baseline as (
         order by date_day
         rows between 14 preceding and 1 preceding  -- previous days only, not today
     )
+
+),
+
+baseline as (
+
+    select
+        * except (cost_history, clicks_history),
+        {{ array_median('cost_history') }} as cost_median_14d,
+        {{ array_median('clicks_history') }} as clicks_median_14d
+    from history
 
 ),
 

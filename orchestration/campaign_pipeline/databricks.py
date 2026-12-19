@@ -76,7 +76,7 @@ class DatabricksResource(dg.ConfigurableResource):
         context.log.info(f"Follow the run in Databricks: {run.run_page_url}")
 
         try:
-            finished = waiter.result(timeout=timedelta(minutes=30))
+            finished = waiter.result(timeout=timedelta(minutes=30))  # pyright: ignore[reportArgumentType]  (SDK typing quirk)
         except Exception as error:  # the SDK raises when the run fails
             raise dg.Failure(
                 description=f"Databricks run failed: {error}",
