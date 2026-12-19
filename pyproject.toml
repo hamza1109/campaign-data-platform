@@ -8,3 +8,12 @@ dependencies = []
 
 [tool.uv]
 package = false
+
+[dependency-groups]
+dev = [
+    "databricks-labs-dqx==0.17.2",
+    "pandas<3",
+    "pyarrow>=26.0.1",
+    "pyspark>=4.3.0",
+    "pyyaml>=6.0.5",
+]
