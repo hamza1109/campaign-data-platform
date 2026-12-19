@@ -44,10 +44,11 @@
 - name: utm_source_unknown
   criticality: error
   check:
-    function: is_in_list
+    function: sql_expression
     arguments:
-      column: utm_source
-      allowed: [google, facebook, linkedin, marketo]
+      # Quoted values = text. (DQX's is_in_list would read plain names as column names.)
+      expression: "utm_source IS NULL OR utm_source IN ('google', 'facebook', 'linkedin', 'marketo')"
+      msg: "utm_source is not one of the known platforms"
 
 - name: utm_campaign_invalid
   criticality: error
