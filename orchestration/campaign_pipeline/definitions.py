@@ -33,6 +33,14 @@ PLATFORMS = ["google_ads", "meta", "linkedin", "marketo"]
             kinds={"databricks", "pyspark"},
         )
         for platform in PLATFORMS
+    ]
+    + [
+        dg.AssetSpec(
+            key=["bronze", "anomaly_ground_truth"],
+            description="Rows the generator made anomalous on purpose (to evaluate detection).",
+            group_name="bronze",
+            kinds={"databricks"},
+        )
     ],
 )
 def bronze_tables(context: dg.AssetExecutionContext, databricks: DatabricksResource):

@@ -20,6 +20,23 @@ with campaigns as (
 )
 
 select
-    md5(concat_ws('|', platform, campaign_id)) as campaign_key,  -- surrogate key
-    *
-from campaigns
+    md5(concat_ws('|', c.platform, c.campaign_id)) as campaign_key,  -- surrogate key
+    c.platform,
+    c.campaign_id,
+    c.campaign_name,
+    -- Naming convention first; the LLM fills in names that break it.
+    coalesce(c.country, l.country) as country,
+    coalesce(c.product, l.product) as product,
+    coalesce(c.channel, l.channel) as channel,
+    coalesce(c.objective, l.objective) as objective,
+    case
+        when c.follows_naming_convention then 'naming_convention'
+        when l.campaign_id is not null then 'llm'
+    end as attributes_source,
+    c.follows_naming_convention,
+    c.first_seen_date,
+    c.last_seen_date
+from campaigns as c
+left join {{ ref('campaign_llm_labels') }} as l
+    on c.platform = l.platform
+    and c.campaign_id = l.campaign_id
