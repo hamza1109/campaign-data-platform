@@ -1,0 +1,13 @@
+# Python environment (rebuild with: uv sync)
+.venv/
+__pycache__/
+*.pyc
+
+# Mac system files
+.DS_Store
+
+# Secrets: never commit these
+.env
+
+# Local data files
+data/

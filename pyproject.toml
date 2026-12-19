@@ -1,0 +1,10 @@
+[project]
+name = "campaign-data-platform"
+version = "0.1.0"
+description = "End-to-end marketing campaign data pipeline on Databricks (synthetic data)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.uv]
+package = false
