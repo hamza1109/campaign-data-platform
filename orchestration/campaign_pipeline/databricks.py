@@ -33,11 +33,16 @@ class DatabricksResource(dg.ConfigurableResource):
     def sync_repo(self, context: dg.AssetExecutionContext, client: WorkspaceClient) -> str:
         """Switch the Git folder to the configured branch and pull the latest commit."""
         path = self.repo_path(client)
-        repos = [r for r in client.repos.list(path_prefix=path) if r.path == path]
-        if not repos or repos[0].id is None:
-            raise dg.Failure(f"Git folder not found in Databricks: {path}")
-        repo = client.repos.update(repos[0].id, branch=self.branch)
-        context.log.info(f"Git folder {path} on {self.branch} @ {repo.head_commit_id}")
+        # Look the Git folder up by path (repos.list doesn't return folders under /Users).
+        try:
+            repo_id = client.workspace.get_status(path).object_id
+        except Exception as error:
+            raise dg.Failure(f"Git folder not found in Databricks: {path}") from error
+        if repo_id is None:
+            raise dg.Failure(f"Git folder has no ID: {path}")
+        client.repos.update(repo_id, branch=self.branch)  # switch branch + pull
+        repo = client.repos.get(repo_id)
+        context.log.info(f"Git folder {path} on {repo.branch} @ {repo.head_commit_id}")
         return path
 
     def run_notebook(self, context: dg.AssetExecutionContext, relative_path: str) -> None:
