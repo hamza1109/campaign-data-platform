@@ -10,12 +10,35 @@ An end-to-end data pipeline for marketing campaign data (Google Ads, Meta, Linke
 |---|---|---|---|---|
 | 1 | Ingestion | Bronze | Python, PySpark, Auto Loader | Done |
 | 2 | Data quality | Silver | PySpark, Databricks DQX | Done |
-| 3 | Modeling | Gold | dbt, Databricks SQL | In progress |
-| 4 | Orchestration | — | Dagster, dashboard / Genie | Planned |
+| 3 | Modeling | Gold | dbt, Databricks SQL | Done |
+| 4 | Orchestration | — | Dagster | Done |
 | 5 | AI layer | — | LLM text-to-SQL, classification, anomaly detection | Planned |
+
+## Pipeline
+
+```
+bronze (Auto Loader)  ->  silver (DQX checks)  ->  gold (dbt star schema + tests)
+ notebooks/01_bronze      notebooks/02_silver       dbt/
+```
+
+Dagster (`orchestration/`) runs all three in order as one asset graph, every day at 06:00 (Europe/Berlin).
+Automated runs use a dedicated Databricks Git folder on `main`, so manual edits never affect them.
 
 ## Setup
 
 ```bash
 uv sync
+cp .env.example .env   # fill in your Databricks host and SQL warehouse HTTP path
 ```
+
+## Run
+
+```bash
+# Dagster UI (asset graph, runs, schedule): http://localhost:3000
+uv run dagster dev -m campaign_pipeline.definitions -d orchestration
+
+# Or only the dbt part
+cd dbt && uv run --env-file ../.env dbt build
+```
+
+Login to Databricks uses OAuth in the browser; no tokens are stored in the repo.
