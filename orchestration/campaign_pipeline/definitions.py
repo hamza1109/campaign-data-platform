@@ -36,7 +36,10 @@ PLATFORMS = ["google_ads", "meta", "linkedin", "marketo"]
     ],
 )
 def bronze_tables(context: dg.AssetExecutionContext, databricks: DatabricksResource):
-    databricks.run_notebook(context, "notebooks/01_bronze/ingest_raw")
+    metadata = databricks.run_notebook(context, "notebooks/01_bronze/ingest_raw")
+    # One notebook run produces all four tables: report each one.
+    for key in context.selected_asset_keys:
+        yield dg.MaterializeResult(asset_key=key, metadata=metadata)
 
 
 # --- Silver: notebooks/02_silver/clean_and_validate ----------------------
@@ -62,7 +65,9 @@ def bronze_tables(context: dg.AssetExecutionContext, databricks: DatabricksResou
     ],
 )
 def silver_tables(context: dg.AssetExecutionContext, databricks: DatabricksResource):
-    databricks.run_notebook(context, "notebooks/02_silver/clean_and_validate")
+    metadata = databricks.run_notebook(context, "notebooks/02_silver/clean_and_validate")
+    for key in context.selected_asset_keys:
+        yield dg.MaterializeResult(asset_key=key, metadata=metadata)
 
 
 # --- Gold: dbt models and tests ------------------------------------------

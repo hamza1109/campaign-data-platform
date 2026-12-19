@@ -51,8 +51,11 @@ class DatabricksResource(dg.ConfigurableResource):
         context.log.info(f"Git folder {path} on {repo.branch} @ {repo.head_commit_id}")
         return path
 
-    def run_notebook(self, context: dg.AssetExecutionContext, relative_path: str) -> None:
-        """Run one notebook as a one-time Databricks job on serverless compute."""
+    def run_notebook(self, context: dg.AssetExecutionContext, relative_path: str) -> dict:
+        """Run one notebook as a one-time Databricks job on serverless compute.
+
+        Returns metadata (run link, result) to attach to every asset it produced.
+        """
         client = self.client()
         repo = self.sync_repo(context, client)
         notebook = f"{repo}/{relative_path}"
@@ -81,12 +84,10 @@ class DatabricksResource(dg.ConfigurableResource):
             ) from error
 
         state = finished.state.result_state if finished.state else None
-        context.add_output_metadata(
-            {
-                "run_url": dg.MetadataValue.url(run.run_page_url or ""),
-                "result": str(state.value if state else "unknown"),
-            }
-        )
+        return {
+            "run_url": dg.MetadataValue.url(run.run_page_url or ""),
+            "result": str(state.value if state else "unknown"),
+        }
 
 
 def databricks_resource() -> DatabricksResource:
