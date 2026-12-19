@@ -188,7 +188,9 @@ if status.has_errors:
 print(f"Loaded {len(checks)} checks")
 
 dq_engine = DQEngine(WorkspaceClient())
-valid_df, quarantine_df = dq_engine.apply_checks_by_metadata_and_split(deduped, checks)
+# Returns (valid, quarantine), plus a metrics object if an observer is configured.
+result = dq_engine.apply_checks_by_metadata_and_split(deduped, checks)
+valid_df, quarantine_df = result[0], result[1]
 
 # COMMAND ----------
 
