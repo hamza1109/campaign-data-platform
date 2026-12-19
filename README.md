@@ -9,8 +9,8 @@ An end-to-end data pipeline for marketing campaign data (Google Ads, Meta, Linke
 | # | Stage | Layer | Tools | Status |
 |---|---|---|---|---|
 | 1 | Ingestion | Bronze | Python, PySpark, Auto Loader | Done |
-| 2 | Data quality | Silver | PySpark, Databricks DQX | In progress |
-| 3 | Modeling | Gold | dbt, Databricks SQL | Planned |
+| 2 | Data quality | Silver | PySpark, Databricks DQX | Done |
+| 3 | Modeling | Gold | dbt, Databricks SQL | In progress |
 | 4 | Orchestration | — | Dagster, dashboard / Genie | Planned |
 | 5 | AI layer | — | LLM text-to-SQL, classification, anomaly detection | Planned |
 

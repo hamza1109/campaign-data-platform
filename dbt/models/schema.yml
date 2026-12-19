@@ -1,0 +1,56 @@
+version: 2
+
+models:
+  - name: stg_campaign_performance
+    description: Cleaned silver data with the campaign naming convention split into columns.
+    columns:
+      - name: platform
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [google_ads, meta, linkedin, marketo]
+
+  - name: stg_quarantine
+    description: One row per broken record and failed DQX rule.
+
+  - name: dim_campaign
+    description: One row per campaign (platform + campaign_id).
+    columns:
+      - name: campaign_key
+        description: Surrogate key, md5 of platform and campaign_id.
+        data_tests: [unique, not_null]
+
+  - name: dim_date
+    description: Calendar of every day covered by the data.
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: fct_campaign_daily
+    description: Daily impressions, clicks and cost per campaign.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            columns: [campaign_key, date_day]
+    columns:
+      - name: campaign_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_campaign')
+                field: campaign_key
+      - name: date_day
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+
+  - name: kpi_campaign_monthly
+    description: Monthly KPIs per campaign (CTR and CPC calculated from sums).
+
+  - name: dq_daily_summary
+    description: Number of quarantined rows per platform, day and DQX rule.
